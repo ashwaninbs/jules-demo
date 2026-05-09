@@ -6,10 +6,10 @@ from google_agent import GoogleAgent
 st.set_page_config(page_title="Agentic Todo App", layout="wide")
 
 # Initialize agents in session state
-if 'space' not in st.session_state:
-    st.session_state.space = LocalSpace()
-    st.session_state.todo_agent = st.session_state.space.add_foreground(TodoAgent, "TodoAgent")
-    st.session_state.google_agent = st.session_state.space.add_foreground(GoogleAgent, "GoogleAgent")
+if 'todo_agent' not in st.session_state:
+    # Use agents directly to avoid multiprocessing issues in some environments
+    st.session_state.todo_agent = TodoAgent("TodoAgent")
+    st.session_state.google_agent = GoogleAgent("GoogleAgent")
 
 st.title("🤖 Agentic Todo App")
 st.markdown("Interact with your Todo Agent and Google AI Assistant.")
@@ -24,26 +24,12 @@ with col1:
         new_task = st.text_input("New Task")
         submit_button = st.form_submit_button("Add Task")
         if submit_button and new_task:
-            response = st.session_state.todo_agent.request({
-                "to": "TodoAgent",
-                "from": "TodoAgent",
-                "action": {
-                    "name": "add_todo",
-                    "args": {"task": new_task}
-                }
-            })
+            response = st.session_state.todo_agent.add_todo(new_task)
             st.success(response)
 
     # List Todos
     st.subheader("Your Tasks")
-    todos_text = st.session_state.todo_agent.request({
-        "to": "TodoAgent",
-        "from": "TodoAgent",
-        "action": {
-            "name": "list_todos",
-            "args": {}
-        }
-    })
+    todos_text = st.session_state.todo_agent.list_todos()
 
     if "No todos" in todos_text:
         st.info(todos_text)
@@ -56,25 +42,11 @@ with col1:
 
             if not todo["completed"]:
                 if t_col2.button("Complete", key=f"comp_{todo['id']}"):
-                    st.session_state.todo_agent.request({
-                        "to": "TodoAgent",
-                        "from": "TodoAgent",
-                        "action": {
-                            "name": "mark_completed",
-                            "args": {"todo_id": todo["id"]}
-                        }
-                    })
+                    st.session_state.todo_agent.mark_completed(todo["id"])
                     st.rerun()
 
             if t_col3.button("Remove", key=f"rem_{todo['id']}"):
-                st.session_state.todo_agent.request({
-                    "to": "TodoAgent",
-                    "from": "TodoAgent",
-                    "action": {
-                        "name": "remove_todo",
-                        "args": {"todo_id": todo["id"]}
-                    }
-                })
+                st.session_state.todo_agent.remove_todo(todo["id"])
                 st.rerun()
 
 with col2:
@@ -87,20 +59,12 @@ with col2:
     if st.button("Get Suggestions"):
         final_theme = custom_theme if theme == "Custom" else theme
         with st.spinner("Brainstorming..."):
-            response = st.session_state.google_agent.request({
-                "to": "GoogleAgent",
-                "from": "GoogleAgent",
-                "action": {
-                    "name": "suggest_tasks",
-                    "args": {"theme": final_theme}
-                }
-            })
+            response = st.session_state.google_agent.suggest_tasks(final_theme)
             st.markdown(response)
 
 st.sidebar.markdown("---")
 st.sidebar.info("This app uses the Agency framework and Google ADK.")
 if st.sidebar.button("Reset App"):
-    st.session_state.space.destroy()
     for key in list(st.session_state.keys()):
         del st.session_state[key]
     st.rerun()
